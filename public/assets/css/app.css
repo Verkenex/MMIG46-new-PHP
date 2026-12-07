@@ -2871,6 +2871,59 @@ td {
     min-width: 0;
 }
 
+.admin-dashboard-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .5rem 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.admin-dashboard-header h1 {
+    margin: 0;
+}
+
+.admin-section-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+    padding: .5rem;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: #fff;
+}
+
+.admin-section-nav a {
+    padding: .55rem .85rem;
+    border-radius: 8px;
+    color: var(--navy);
+    font-weight: 700;
+}
+
+.admin-section-nav a:hover,
+.admin-section-nav a:focus-visible {
+    background: #e7eef8;
+}
+
+.admin-section-nav a[aria-current="page"] {
+    background: var(--navy);
+    color: #fff;
+}
+
+.admin-create-form {
+    margin-bottom: 1rem;
+}
+
+.admin-create-form form {
+    max-width: 42rem;
+}
+
+.admin-user-search {
+    max-width: 32rem;
+    margin: 0 0 1rem;
+}
+
 .admin-hero {
     display: flex;
     align-items: flex-start;
@@ -5224,3 +5277,67 @@ body.admin-dialog-open {
 .meeting-letter { line-height: 1.55; }
 .meeting-letter ol { padding-inline-start: 1.6rem; }
 .training-banner .meeting-letter a { color: inherit; text-decoration: underline; }
+
+.article-hero.meeting-recap-hero img,
+.home-news-card__media img[src$="/mitgliederversammlung-2026/gemeinsames-mittagessen.jpg"],
+.image-card__media img[src$="/mitgliederversammlung-2026/gemeinsames-mittagessen.jpg"] {
+    object-position: center 56%;
+}
+
+.meeting-photo-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: 1.15rem;
+    margin-top: 1.25rem;
+}
+
+.meeting-photo-grid figure {
+    min-width: 0;
+    margin: 0;
+}
+
+.meeting-photo-grid img {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: 0;
+}
+
+.meeting-photo-grid figcaption {
+    margin-top: .5rem;
+    color: var(--muted);
+    font-size: .92rem;
+    line-height: 1.45;
+}
+
+.flying-hope-call {
+    margin: 1.5rem 0;
+}
+
+.flying-hope-call h2 {
+    margin: 0;
+}
+
+.flying-hope-call ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem 1.5rem;
+    margin: .75rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.flying-hope-call a {
+    text-decoration: underline;
+}
+
+@media (max-width: 640px) {
+    .admin-shell .admin-users-table {
+        min-width: 0;
+    }
+
+    .admin-users-table :is(th, td) {
+        padding: .55rem .4rem;
+        overflow-wrap: anywhere;
+    }
+}

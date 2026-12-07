@@ -25,6 +25,32 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    const userSearch = document.querySelector('[data-admin-user-search]');
+    const userRows = Array.from(document.querySelectorAll('[data-admin-user-row]'));
+    if (userSearch && userRows.length > 0) {
+        const input = userSearch.querySelector('input');
+        const status = userSearch.querySelector('[role="status"]');
+        const searchableRows = userRows.map((row) => ({
+            row,
+            text: [row.cells[0].textContent, row.cells[1].textContent].join(' ').toLocaleLowerCase(),
+        }));
+
+        const filterUsers = () => {
+            const query = input.value.trim().toLocaleLowerCase();
+            let matches = 0;
+            searchableRows.forEach(({ row, text }) => {
+                const matchesQuery = text.includes(query);
+                row.hidden = !matchesQuery;
+                matches += Number(matchesQuery);
+            });
+            status.hidden = matches > 0;
+        };
+
+        userSearch.hidden = false;
+        input.addEventListener('input', filterUsers);
+        filterUsers();
+    }
+
     const dialogOpeners = new WeakMap();
 
     document.querySelectorAll('[data-admin-dialog-open]').forEach((button) => {
