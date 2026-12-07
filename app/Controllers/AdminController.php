@@ -3,6 +3,7 @@
 namespace MMIG46\Controllers;
 
 use MMIG46\Core\DB;
+use MMIG46\Core\I18n;
 use MMIG46\Core\Security;
 use MMIG46\Core\Session;
 use MMIG46\Core\View;
@@ -19,16 +20,26 @@ use MMIG46\Core\Seo;
 
 class AdminController
 {
-    private function guard(): void
+    private const SECTIONS = ['users', 'members', 'applications', 'contact', 'news', 'travels'];
+
+    private string $returnSection = 'users';
+
+    private function guard(string $section = 'users'): void
     {
         Security::requireRole(['admin']);
+        $this->returnSection = $section;
+    }
+
+    private function redirectToSection(): never
+    {
+        header('Location: ' . I18n::url('/verwaltung', null, ['section' => $this->returnSection]), true, 303);
+        exit;
     }
 
     private function fail(string $message): string
     {
         Session::flash('error', $message);
-        header('Location:/verwaltung');
-        exit;
+        $this->redirectToSection();
     }
 
     private function cleanText(string $value): string
@@ -193,25 +204,26 @@ class AdminController
     {
         $this->guard();
 
-        $applications = MembershipApplication::all();
-        $outbox = [];
-        foreach ($applications as $application) {
-            $outbox[(int)$application['id']] = MailOutbox::forApplication((int)$application['id']);
+        $requestedSection = $_GET['section'] ?? '';
+        $section = in_array($requestedSection, self::SECTIONS, true) ? $requestedSection : 'users';
+
+        $data = match ($section) {
+            'users' => ['users' => User::all()],
+            'members' => ['members' => Member::all()],
+            'applications' => ['applications' => MembershipApplication::all()],
+            'contact' => ['contactRequests' => ContactRequest::all()],
+            'news' => ['news' => NewsItem::all(200)],
+            'travels' => ['travels' => TravelItem::all(200)],
+        };
+
+        foreach ($data['users'] ?? [] as $user) {
+            $data['userOutbox'][(int) $user['id']] = MailOutbox::forUser((int) $user['id']);
+        }
+        foreach ($data['applications'] ?? [] as $application) {
+            $data['applicationOutbox'][(int) $application['id']] = MailOutbox::forApplication((int) $application['id']);
         }
 
-        $users = User::all();
-        $userOutbox = [];
-        foreach ($users as $user) $userOutbox[(int)$user['id']] = MailOutbox::forUser((int)$user['id']);
-        return View::render('admin/dashboard', [
-            'users' => $users,
-            'members' => Member::all(),
-            'news' => NewsItem::all(200),
-            'travels' => TravelItem::all(200),
-            'applications' => $applications,
-            'applicationOutbox' => $outbox,
-            'userOutbox' => $userOutbox,
-            'contactRequests' => ContactRequest::all(),
-        ]);
+        return View::render('admin/dashboard', $data + ['section' => $section]);
     }
 
     public function storeUser(): string {
@@ -226,16 +238,14 @@ class AdminController
 
         if (!in_array($role, $allowedRoles, true)) {
             Session::flash('error', 'Ungültige Benutzerrolle.');
-            header('Location:/verwaltung');
-            exit;
+            $this->redirectToSection();
         }
 
         $password = (string) ($_POST['password'] ?? '');
 
         if (strlen($password) < 12) {
             Session::flash('error', 'Passwort muss mindestens 12 Zeichen haben.');
-            header('Location:/verwaltung');
-            exit;
+            $this->redirectToSection();
         }
 
         $hash = password_hash($password, PASSWORD_DEFAULT);
@@ -256,13 +266,12 @@ class AdminController
             Session::flash('error', 'Benutzer konnte nicht angelegt werden. Möglicherweise existiert die E-Mail-Adresse bereits.');
         }
 
-        header('Location:/verwaltung');
-        exit;
+        $this->redirectToSection();
     }
 
     public function storeMember(): string
     {
-        $this->guard();
+        $this->guard('members');
         Security::verifyCsrf();
 
         DB::pdo()
@@ -291,13 +300,12 @@ class AdminController
                 (int)($_POST['sort_order'] ?? 100),
             ]);
 
-        header('Location:/verwaltung');
-        exit;
+        $this->redirectToSection();
     }
 
     public function updateMember(string $id): string
     {
-        $this->guard();
+        $this->guard('members');
         Security::verifyCsrf();
 
         $memberId = (int) $id;
@@ -339,12 +347,11 @@ class AdminController
         ]);
 
         Session::flash('success', 'Mitgliedsdaten wurden aktualisiert.');
-        header('Location:/verwaltung');
-        exit;
+        $this->redirectToSection();
     }
     public function storeNews(): string
     {
-        $this->guard();
+        $this->guard('news');
         Security::verifyCsrf();
 
         $title = $this->required((string) ($_POST['title'] ?? ''), 'Titel');
@@ -388,13 +395,12 @@ class AdminController
             ]);
 
         Session::flash('success', 'News wurde gespeichert.');
-        header('Location:/verwaltung');
-        exit;
+        $this->redirectToSection();
     }
 
 public function storeTravel(): string
 {
-    $this->guard();
+    $this->guard('travels');
     Security::verifyCsrf();
 
     $title = $this->required((string) ($_POST['title'] ?? ''), 'Titel');
@@ -460,46 +466,44 @@ public function storeTravel(): string
         ]);
 
     Session::flash('success', 'Reise wurde gespeichert.');
-    header('Location:/verwaltung');
-    exit;
+    $this->redirectToSection();
 }
 
     public function approveApplication(string $id): string
     {
-        $this->guard(); Security::verifyCsrf();
+        $this->guard('applications'); Security::verifyCsrf();
         try {
             MembershipWorkflow::approve((int)$id,(int)$_SESSION['user']['id'],isset($_POST['board_confirmed']),isset($_POST['payment_confirmed']),isset($_POST['link_existing_user']));
             foreach (MailOutbox::forApplication((int)$id) as $message) OutboxDelivery::deliver((int)$message['id']);
             Session::flash('success','Antrag wurde freigegeben; der Passwort-Link wurde über die Outbox verarbeitet.');
         } catch (\Throwable $e) { Session::flash('error','Freigabe nicht möglich: '.$e->getMessage()); }
-        header('Location:/verwaltung'); exit;
+        $this->redirectToSection();
     }
 
     public function rejectApplication(string $id): string
     {
-        $this->guard(); Security::verifyCsrf();
+        $this->guard('applications'); Security::verifyCsrf();
         if (($_POST['confirmation'] ?? '') !== 'ABLEHNEN') return $this->fail('Serverseitige Bestätigung ABLEHNEN fehlt.');
         try { MembershipWorkflow::reject((int)$id,(int)$_SESSION['user']['id'],($_POST['decision']??'')==='cancelled'?'cancelled':'rejected'); Session::flash('success','Antrag wurde abgelehnt/storniert.'); }
         catch (\Throwable $e) { Session::flash('error','Vorgang fehlgeschlagen: '.$e->getMessage()); }
-        header('Location:/verwaltung'); exit;
+        $this->redirectToSection();
     }
 
     public function retryOutbox(string $id): string
     {
-        $this->guard(); Security::verifyCsrf();
+        $this->guard(($_GET['section'] ?? '') === 'applications' ? 'applications' : 'users'); Security::verifyCsrf();
         $sent = OutboxDelivery::deliver((int)$id);
         Session::flash($sent ? 'success' : 'error', $sent ? 'E-Mail wurde versendet.' : 'E-Mail-Versand ist erneut fehlgeschlagen.');
-        header('Location:/verwaltung'); exit;
+        $this->redirectToSection();
     }
 
     public function markContactHandled(string $id): string
     {
-        $this->guard();
+        $this->guard('contact');
         Security::verifyCsrf();
         ContactRequest::markHandled((int) $id);
         Session::flash('success', 'Kontaktanfrage wurde als bearbeitet markiert.');
-        header('Location:/verwaltung');
-        exit;
+        $this->redirectToSection();
     }
 
     public function updateUser(string $id): string
@@ -511,7 +515,7 @@ public function storeTravel(): string
         if($user['role']==='admin' && $role!=='admin' && $this->adminCount()<=1) return $this->fail('Der letzte Administrator darf nicht herabgestuft werden.');
         try { DB::pdo()->prepare('UPDATE users SET name=?,email=?,role=? WHERE id=?')->execute([$name,$email,$role,$userId]); Session::flash('success','Benutzer wurde aktualisiert.'); }
         catch(\PDOException $e){ Session::flash('error','Benutzer konnte nicht aktualisiert werden; die E-Mail ist möglicherweise vergeben.'); }
-        header('Location:/verwaltung'); exit;
+        $this->redirectToSection();
     }
 
     public function resetUserPassword(string $id): string
@@ -522,7 +526,7 @@ public function storeTravel(): string
             MailOutbox::queueInTransaction('password_link',(string)$user['email'],'MMIG46-Passwort zurücksetzen',['url'=>Seo::absoluteUrl('/passwort-setzen?token='.rawurlencode($token)),'language'=>'de'],'user',(int)$id,'password-reset-'.(int)$id.'-'.hash('sha256',$token)); $outboxId=(int)$pdo->lastInsertId(); $pdo->commit();
             $sent=OutboxDelivery::deliver($outboxId); Session::flash($sent?'success':'error',$sent?'Passwort-Reset-Link wurde versendet.':'Passwort-Reset-Link wurde gespeichert; Versand fehlgeschlagen und kann erneut versucht werden.');
         } catch(\Throwable $e){if($pdo->inTransaction())$pdo->rollBack();Session::flash('error','Reset fehlgeschlagen: '.$e->getMessage());}
-        header('Location:/verwaltung'); exit;
+        $this->redirectToSection();
     }
 
     public function deleteUser(string $id): string
@@ -539,16 +543,16 @@ public function storeTravel(): string
         if((int)$stmt->fetchColumn()>0) return $this->fail('Löschen gesperrt: Der Benutzer ist mit mindestens einer Rechnung verknüpft.');
         try { DB::pdo()->prepare('DELETE FROM users WHERE id=?')->execute([$userId]); Session::flash('success','Benutzer wurde gelöscht.'); }
         catch(\PDOException $e) { return $this->fail('Benutzer konnte wegen bestehender Datenverknüpfungen nicht gelöscht werden.'); }
-        header('Location:/verwaltung'); exit;
+        $this->redirectToSection();
     }
 
     public function deleteMember(string $id): string
     {
-        $this->guard(); Security::verifyCsrf(); $memberId=(int)$id;
+        $this->guard('members'); Security::verifyCsrf(); $memberId=(int)$id;
         if(($_POST['confirmation']??'')!=='MITGLIED LÖSCHEN') return $this->fail('Serverseitige Löschbestätigung fehlt.');
         $stmt=DB::pdo()->prepare('SELECT user_id,application_id FROM members WHERE id=?');$stmt->execute([$memberId]);$links=$stmt->fetch();if(!$links)return $this->fail('Mitglied nicht gefunden.');
         if(!empty($links['application_id'])) return $this->fail('Mitglied ist mit einem Antrag verknüpft. Antrag zuerst nachvollziehbar bearbeiten; Benutzer wird nie automatisch gelöscht.');
-        DB::pdo()->prepare('DELETE FROM members WHERE id=?')->execute([$memberId]);Session::flash('success','Mitglied wurde gelöscht; ein Benutzerkonto blieb unberührt.');header('Location:/verwaltung');exit;
+        DB::pdo()->prepare('DELETE FROM members WHERE id=?')->execute([$memberId]);Session::flash('success','Mitglied wurde gelöscht; ein Benutzerkonto blieb unberührt.');$this->redirectToSection();
     }
 
     private function adminCount(): int { return (int)DB::pdo()->query("SELECT COUNT(*) FROM users WHERE role='admin'")->fetchColumn(); }

@@ -1,7 +1,7 @@
 <?php
 $title = htmlspecialchars($item['title'] ?? 'Artikel', ENT_QUOTES, 'UTF-8');
 $category = htmlspecialchars($item['category'] ?? 'Aktuelles', ENT_QUOTES, 'UTF-8');
-$publishedAt = htmlspecialchars($item['published_at'] ?? '', ENT_QUOTES, 'UTF-8');
+$publishedAt = !empty($item['published_at']) ? date('d.m.Y', strtotime($item['published_at'])) : '';
 $image = trim((string)($item['image_path'] ?? ''));
 $excerpt = htmlspecialchars($item['teaser'] ?? '', ENT_QUOTES, 'UTF-8');
 $seo = [
@@ -11,10 +11,19 @@ $seo = [
     'og_image' => $image !== '' ? \MMIG46\Core\Seo::absoluteUrl(mmig_asset_path($image)) : \MMIG46\Core\Seo::absoluteUrl('/assets/img/og-default.jpg'),
     'structured_data' => ['@context'=>'https://schema.org','@type'=>'Article','headline'=>(string)($item['title']??''),'datePublished'=>(string)($item['published_at']??''),'inLanguage'=>$lang,'publisher'=>['@id'=>\MMIG46\Core\Seo::absoluteUrl('/').'#organization']],
 ];
-$newsAlternates=[];
-foreach(['de','en'] as $candidateLang) if(\MMIG46\Models\NewsItem::findPublishedBySlug((string)$item['slug'],$candidateLang)) $newsAlternates[$candidateLang]=\MMIG46\Core\Seo::canonicalUrl('/news/'.(string)$item['slug'],$candidateLang);
-if(isset($newsAlternates['de'])) $newsAlternates['x-default']=$newsAlternates['de'];
-$seo['alternates']=$newsAlternates;
+$newsAlternates = [];
+foreach (\MMIG46\Core\I18n::supported() as $candidateLang) {
+    $hasTranslation = isset($alternateLanguages)
+        ? in_array($candidateLang, $alternateLanguages, true)
+        : \MMIG46\Models\NewsItem::findPublishedBySlug((string) $item['slug'], $candidateLang) !== null;
+    if ($hasTranslation) {
+        $newsAlternates[$candidateLang] = \MMIG46\Core\Seo::canonicalUrl('/news/' . $item['slug'], $candidateLang);
+    }
+}
+if (isset($newsAlternates['de'])) {
+    $newsAlternates['x-default'] = $newsAlternates['de'];
+}
+$seo['alternates'] = $newsAlternates;
 
 function mmig_asset_path(string $path): string {
     $path = trim($path);
@@ -44,8 +53,8 @@ function mmig_asset_path(string $path): string {
     </header>
 
     <?php if ($image !== ''): ?>
-      <figure class="article-hero">
-        <img src="<?= htmlspecialchars(mmig_asset_path($image), ENT_QUOTES, 'UTF-8') ?>" alt="<?= $title ?>">
+      <figure class="article-hero <?= htmlspecialchars($heroClass ?? '', ENT_QUOTES, 'UTF-8') ?>">
+        <img src="<?= htmlspecialchars(mmig_asset_path($image), ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars($item['image_alt'] ?? $item['title'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
       </figure>
     <?php endif; ?>
 

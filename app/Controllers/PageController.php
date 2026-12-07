@@ -32,7 +32,7 @@ final class PageController
 
         return View::render('pages/home', [
             'settings' => SiteSetting::allKeyValue(),
-            'latestNews' => NewsItem::latest(3, $lang),
+            'latestNews' => $this->newsWithMeetingRecap(NewsItem::latest(3, $lang), 3, $lang),
             'latestTravels' => TravelItem::latest(3, $lang),
             'lang' => $lang,
         ]);
@@ -43,9 +43,32 @@ final class PageController
         $lang = I18n::current();
 
         return View::render('pages/news', [
-            'items' => NewsItem::published(50, $lang),
+            'items' => $this->newsWithMeetingRecap(NewsItem::published(50, $lang), 50, $lang),
             'lang' => $lang,
         ]);
+    }
+
+    private function meetingRecap(string $lang): array
+    {
+        $root = dirname(__DIR__, 2);
+        $recap = require $root . '/config/meeting-recap-2026.php';
+        $imagePath = is_file($root . '/public' . $recap['image_path']) ? $recap['image_path'] : '';
+
+        return $recap[$lang] + [
+            'slug' => $recap['slug'],
+            'image_path' => $imagePath,
+            'published_at' => $recap['published_at'],
+        ];
+    }
+
+    private function newsWithMeetingRecap(array $items, int $limit, string $lang): array
+    {
+        $recap = $this->meetingRecap($lang);
+        $items = array_filter($items, static fn(array $item): bool => $item['slug'] !== $recap['slug']);
+        array_unshift($items, $recap);
+        usort($items, static fn(array $a, array $b): int => $b['published_at'] <=> $a['published_at']);
+
+        return array_slice($items, 0, $limit);
     }
 
     public function newsDetail(string $slug = ''): string
@@ -61,6 +84,17 @@ final class PageController
 
         $slug = rawurldecode($slug);
         $lang = I18n::current();
+
+        $recap = $this->meetingRecap($lang);
+        if ($slug === $recap['slug']) {
+            return View::render('pages/news-detail', [
+                'item' => $recap,
+                'bodyHtml' => View::partial('partials/meeting-recap-2026', ['lang' => $lang]),
+                'alternateLanguages' => I18n::supported(),
+                'heroClass' => 'meeting-recap-hero',
+                'lang' => $lang,
+            ]);
+        }
 
         $item = NewsItem::findPublishedBySlug($slug, $lang);
 
