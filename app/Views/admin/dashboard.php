@@ -571,8 +571,16 @@ $t = $copy[$isEn ? 'en' : 'de'];
         <?php foreach (($contactRequests ?? []) as $request): ?><tr>
             <td><?= Security::e((string) $request['created_at']) ?></td><td><?= Security::e((string) $request['name']) ?></td>
             <td><a href="mailto:<?= Security::e((string) $request['email']) ?>"><?= Security::e((string) $request['email']) ?></a></td>
-            <td><?= nl2br(Security::e((string) $request['message'])) ?></td><td><?= $request['handled_at'] ? ($isEn ? 'handled' : 'bearbeitet') : ($isEn ? 'open' : 'offen') ?>
-            <?php if (!$request['handled_at']): ?><form method="post" action="<?= Security::e(I18n::url('/verwaltung/contact/' . (int) $request['id'] . '/handled')) ?>"><?= Security::csrfField() ?><button type="submit"><?= $isEn ? 'Mark as handled' : 'Als bearbeitet markieren' ?></button></form><?php endif; ?></td>
+            <td><?= nl2br(Security::e((string) $request['message'])) ?></td>
+            <td class="admin-contact-status">
+                <?= $request['handled_at'] ? ($isEn ? 'handled' : 'bearbeitet') : ($isEn ? 'open' : 'offen') ?>
+                <?php if (!$request['handled_at']): ?>
+                    <form method="post" action="<?= Security::e(I18n::url('/verwaltung/contact/' . (int) $request['id'] . '/handled')) ?>">
+                        <?= Security::csrfField() ?>
+                        <button type="submit"><?= $isEn ? 'Mark as handled' : 'Als bearbeitet markieren' ?></button>
+                    </form>
+                <?php endif; ?>
+            </td>
         </tr><?php endforeach; ?>
         </tbody></table></div>
     </section>

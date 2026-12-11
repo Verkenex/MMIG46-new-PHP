@@ -2637,20 +2637,6 @@ td {
     opacity: 0.75;
 }
 
-.travel-detail {
-    overflow: hidden;
-}
-
-.travel-detail__media {
-    height: 360px;
-}
-
-.travel-detail__media img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
-
 .prose {
     color: var(--muted);
     line-height: 1.75;
@@ -3136,6 +3122,15 @@ td {
     text-align: center;
     cursor: pointer;
     transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+.admin-contact-status form {
+    margin-top: 0.35rem;
+}
+
+.admin-shell .admin-contact-status form > button {
+    width: auto;
+    white-space: nowrap;
 }
 
 .admin-shell button:hover {
@@ -4679,10 +4674,6 @@ body.admin-dialog-open {
     .article-hero img {
         max-height: 300px;
         border-radius: 14px;
-    }
-
-    .travel-detail__media {
-        height: clamp(210px, 62vw, 300px);
     }
 
     .cookie {
