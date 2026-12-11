@@ -2352,6 +2352,17 @@ td {
     padding: clamp(1.5rem, 4vw, 3rem) clamp(1.25rem, 4vw, 3.25rem) 1.5rem;
 }
 
+.article-header h1,
+.article-body :is(h2, h3, h4),
+.home-news-card__body h3,
+.image-card__body h2,
+.recap-hero h1,
+.recap-prose h2 {
+    -webkit-hyphens: auto;
+    hyphens: auto;
+    overflow-wrap: anywhere;
+}
+
 .article-header h1 {
     max-width: 860px;
     margin: 0.35rem 0 0;
@@ -5197,7 +5208,7 @@ body.admin-dialog-open {
 .recap-language-note { margin-top: 1.5rem; color: var(--muted); }
 .recap-hero { display: grid; grid-template-columns: 0.95fr 1.05fr; align-items: center; gap: clamp(2rem, 5vw, 4rem); padding-top: clamp(2.5rem, 6vw, 5rem); padding-bottom: clamp(2.5rem, 6vw, 5rem); }
 .recap-hero__copy { min-width: 0; }
-.recap-hero h1 { margin: 0 0 1.5rem; font-size: clamp(2.1rem, 4.5vw, 4rem); line-height: 1.08; letter-spacing: -0.035em; overflow-wrap: normal; color: var(--navy); }
+.recap-hero h1 { margin: 0 0 1.5rem; font-size: clamp(2.1rem, 4.5vw, 4rem); line-height: 1.08; letter-spacing: -0.035em; color: var(--navy); }
 .recap-hero h1 span { display: block; color: var(--accent-dark); }
 .recap-hero__date { font-size: 1rem; color: var(--muted); }
 .recap-hero__author { margin: 1.75rem 0; font-weight: 700; color: var(--navy); }

@@ -471,12 +471,29 @@ public function storeTravel(): string
 
     public function approveApplication(string $id): string
     {
-        $this->guard('applications'); Security::verifyCsrf();
+        $this->guard('applications');
+        Security::verifyCsrf();
+        $sendPasswordLink = ($_POST['approval_mode'] ?? '') !== 'without_password_link';
         try {
-            MembershipWorkflow::approve((int)$id,(int)$_SESSION['user']['id'],isset($_POST['board_confirmed']),isset($_POST['payment_confirmed']),isset($_POST['link_existing_user']));
-            foreach (MailOutbox::forApplication((int)$id) as $message) OutboxDelivery::deliver((int)$message['id']);
-            Session::flash('success','Antrag wurde freigegeben; der Passwort-Link wurde über die Outbox verarbeitet.');
-        } catch (\Throwable $e) { Session::flash('error','Freigabe nicht möglich: '.$e->getMessage()); }
+            MembershipWorkflow::approve(
+                (int) $id,
+                (int) $_SESSION['user']['id'],
+                isset($_POST['board_confirmed']),
+                isset($_POST['payment_confirmed']),
+                isset($_POST['link_existing_user']),
+                $sendPasswordLink
+            );
+            if ($sendPasswordLink) {
+                foreach (MailOutbox::forApplication((int) $id) as $message) {
+                    OutboxDelivery::deliver((int) $message['id']);
+                }
+            }
+            Session::flash('success', $sendPasswordLink
+                ? 'Antrag wurde freigegeben. Der Versandstatus steht beim Antrag.'
+                : 'Antrag wurde ohne E-Mail und ohne neuen Passwort-Link bestätigt.');
+        } catch (\Throwable $e) {
+            Session::flash('error', 'Freigabe nicht möglich: ' . $e->getMessage());
+        }
         $this->redirectToSection();
     }
 

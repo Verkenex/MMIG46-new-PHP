@@ -35,10 +35,10 @@ final class MembershipApplication
             ], $values, [1, Security::clientFingerprint(), $payload]));
             $applicationId = (int) $pdo->lastInsertId();
             $name = trim((string) $data['first_name'] . ' ' . (string) $data['last_name']);
-            $pdo->prepare("INSERT INTO members (application_id,status,name,email,aircraft,base,member_type,invoice_name,street,phone,internal_notes,is_public,sort_order) VALUES (?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 100)")
-                ->execute([$applicationId,$name,$email,self::value($data,'model'),self::value($data,'home_base'),self::value($data,'membership_type'),self::value($data,'invoice_name'),self::value($data,'street'),self::value($data,'mobile'),'Automatisch aus Mitgliedsantrag #' . $applicationId . ' angelegt.']);
-            $memberId = (int) $pdo->lastInsertId();
-            MailOutbox::queueInTransaction('membership_admin','support@mmig46.org','Neuer MMIG46-Mitgliedsantrag',['application_id'=>$applicationId,'language'=>$language,'data'=>$data],'membership_application',$applicationId,'application-admin-' . $applicationId);
+            $memberId = self::createMemberPlaceholder($applicationId, $data, $email, $name);
+            $subjectName = trim(str_replace(["\r", "\n"], ' ', $name));
+            $adminSubject = 'Neuer MMIG46-Mitgliedsantrag: ' . mb_substr($subjectName, 0, 220, 'UTF-8');
+            MailOutbox::queueInTransaction('membership_admin','support@mmig46.org',$adminSubject,['application_id'=>$applicationId,'language'=>$language,'data'=>$data],'membership_application',$applicationId,'application-admin-' . $applicationId);
             MailOutbox::queueInTransaction('membership_copy',$email,$language === 'en' ? 'Your MMIG46 membership application' : 'Ihr MMIG46-Mitgliedsantrag',['application_id'=>$applicationId,'language'=>$language,'data'=>$data],'membership_application',$applicationId,'application-copy-' . $applicationId);
             $pdo->commit();
             return ['id'=>$applicationId,'member_id'=>$memberId,'status'=>$status,'reused'=>false];
@@ -52,9 +52,40 @@ final class MembershipApplication
         }
     }
 
+    public static function createMemberPlaceholder(int $applicationId, array $data, string $email, string $name): int
+    {
+        $pdo = DB::pdo();
+        $pdo->prepare("INSERT INTO members (
+            application_id, status, name, email, aircraft, base, member_type,
+            invoice_name, street, phone, internal_notes, is_public, sort_order
+        ) VALUES (?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 100)")->execute([
+            $applicationId,
+            $name,
+            $email,
+            self::value($data, 'model'),
+            self::value($data, 'home_base'),
+            self::value($data, 'membership_type'),
+            self::value($data, 'invoice_name'),
+            self::value($data, 'street'),
+            self::value($data, 'mobile'),
+            'Automatisch aus Mitgliedsantrag #' . $applicationId . ' angelegt.',
+        ]);
+        return (int) $pdo->lastInsertId();
+    }
+
     public static function all(): array
     {
-        return DB::pdo()->query('SELECT a.*,m.id AS member_id,m.status AS member_status,ub.name AS board_admin_name,up.name AS payment_admin_name,ud.name AS decision_admin_name FROM membership_applications a LEFT JOIN members m ON m.application_id=a.id LEFT JOIN users ub ON ub.id=a.board_confirmed_by LEFT JOIN users up ON up.id=a.payment_confirmed_by LEFT JOIN users ud ON ud.id=a.decided_by ORDER BY a.created_at DESC')->fetchAll();
+        return DB::pdo()->query('SELECT a.*,
+            COALESCE(approved.id, m.id) AS member_id,
+            COALESCE(approved.status, m.status) AS member_status,
+            ub.name AS board_admin_name, up.name AS payment_admin_name, ud.name AS decision_admin_name
+            FROM membership_applications a
+            LEFT JOIN members m ON m.application_id = a.id
+            LEFT JOIN members approved ON approved.id = a.approved_member_id
+            LEFT JOIN users ub ON ub.id = a.board_confirmed_by
+            LEFT JOIN users up ON up.id = a.payment_confirmed_by
+            LEFT JOIN users ud ON ud.id = a.decided_by
+            ORDER BY a.created_at DESC')->fetchAll();
     }
 
     private static function findByIdempotencyHash(string $idempotencyHash): ?array
