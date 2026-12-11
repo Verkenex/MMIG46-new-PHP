@@ -54,47 +54,35 @@ final class Mailer
         );
     }
 
-    public static function membershipApplication(array $data): bool
-    {
-        $name = trim(
-            ($data['first_name'] ?? '')
-            . ' '
-            . ($data['last_name'] ?? '')
-        );
+    public static function deliverMembershipApplication(
+        string $recipient,
+        string $subject,
+        array $data,
+        bool $copy,
+        string $language,
+        int $applicationId
+    ): bool {
+        $en = $copy && $language === 'en';
+        $title = $copy
+            ? ($en ? 'Your membership application' : 'Kopie Ihres Mitgliedsantrags')
+            : 'Neuer Mitgliedsantrag #' . $applicationId;
+        $intro = $copy
+            ? ($en
+                ? 'Your application has been received and will be reviewed by the board. It does not yet constitute membership.'
+                : 'Ihr Antrag ist eingegangen und wird durch den Vorstand geprüft. Er begründet noch keine Mitgliedschaft.')
+            : 'Über die MMIG46-Website wurde ein neuer Mitgliedsantrag übermittelt.';
 
-        $subject = 'Neuer MMIG46-Mitgliedsantrag: '
-            . ($name !== '' ? $name : 'ohne Namen');
-
-        $html = self::membershipHtml($data, false);
-        $text = self::membershipText($data, false);
-
-        return self::send(
-            Env::get('CONTACT_TO', Env::get('MAIL_FROM', '')),
-            $subject,
-            $html,
-            $text,
-            $data['private_email'] ?? null,
-            $name ?: null
-        );
-    }
-
-    public static function membershipCopy(array $data): bool
-    {
-        $to = trim((string) ($data['private_email'] ?? ''));
-
-        if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
-            throw new \RuntimeException(
-                'Invalid private_email for membership copy.'
-            );
+        $sections = self::membershipSections($data, $en);
+        $text = $title . "\n\n" . $intro;
+        foreach ($sections as $section => $rows) {
+            $text .= "\n\n" . self::textBlock($section, $rows);
         }
 
-        $subject = 'Kopie Ihres MMIG46-Mitgliedsantrags';
-
         return self::send(
-            $to,
+            $recipient,
             $subject,
-            self::membershipHtml($data, true),
-            self::membershipText($data, true)
+            self::htmlMail($title, $intro, $sections, $en ? 'en' : 'de'),
+            $text
         );
     }
 
@@ -595,213 +583,55 @@ final class Mailer
         );
     }
 
-    private static function membershipHtml(
-        array $data,
-        bool $isCopy
-    ): string {
-        $intro = $isCopy
-            ? 'Vielen Dank für Ihren Mitgliedsantrag bei MMIG46 e.V. Nachfolgend erhalten Sie eine Kopie Ihrer übermittelten Angaben.'
-            : 'Über die MMIG46-Website wurde ein neuer Mitgliedsantrag übermittelt.';
-
-        return self::htmlMail(
-            $isCopy
-                ? 'Kopie Ihres Mitgliedsantrags'
-                : 'Neuer Mitgliedsantrag',
-            $intro,
-            [
-                'Mitgliedschaft und Rechnung' => [
-                    'Mitgliedschaft' =>
-                        self::labelMembershipType(
-                            $data['membership_type'] ?? ''
-                        ),
-                    'Rechnungsempfänger' =>
-                        $data['invoice_name'] ?? '',
-                    'Straße' =>
-                        $data['street'] ?? '',
-                    'PLZ / Ort / Land' =>
-                        $data['postal_city_country'] ?? '',
-                ],
-                'Persönliche Daten' => [
-                    'Vorname' =>
-                        $data['first_name'] ?? '',
-                    'Nachname' =>
-                        $data['last_name'] ?? '',
-                    'Geburtsdatum' =>
-                        $data['birthday'] ?? '',
-                    'Beruf' =>
-                        $data['occupation'] ?? '',
-                    'Copilot / Ehepartner' =>
-                        $data['copilot_spouse'] ?? '',
-                ],
-                'Flugerfahrung' => [
-                    'Gesamtflugzeit' =>
-                        $data['total_time'] ?? '',
-                    'Zeit auf Muster' =>
-                        $data['time_in_type'] ?? '',
-                    'Lizenz / Ratings' =>
-                        $data['license_ratings'] ?? '',
-                    'Fliegt seit' =>
-                        $data['flying_since'] ?? '',
-                    'Aviation History' =>
-                        $data['aviation_history'] ?? '',
-                ],
-                'Flugzeug' => [
-                    'Eingetragener Halter' =>
-                        $data['registered_owner'] ?? '',
-                    'Rufzeichen' =>
-                        $data['callsign'] ?? '',
-                    'Modell' =>
-                        $data['model'] ?? '',
-                    'Seriennummer' =>
-                        $data['serial_number'] ?? '',
-                    'Baujahr' =>
-                        $data['aircraft_year'] ?? '',
-                    'Modifikationen' =>
-                        $data['modifications'] ?? '',
-                    'Homebase' =>
-                        $data['home_base'] ?? '',
-                ],
-                'Kontakt' => [
-                    'Telefon Büro' =>
-                        $data['office_phone'] ?? '',
-                    'E-Mail Büro' =>
-                        $data['office_email'] ?? '',
-                    'Telefon privat' =>
-                        $data['home_phone'] ?? '',
-                    'E-Mail privat' =>
-                        $data['private_email'] ?? '',
-                    'Mobil' =>
-                        $data['mobile'] ?? '',
-                ],
-                'Einwilligung und Technik' => [
-                    'Einwilligung' =>
-                        (($data['consent'] ?? '') === 'yes')
-                            ? 'Ja'
-                            : 'Nein',
-                    'IP-Adresse' =>
-                        $_SERVER['REMOTE_ADDR']
-                        ?? 'unbekannt',
-                    'Zeitpunkt' =>
-                        date('d.m.Y H:i:s'),
-                ],
-            ]
-        );
-    }
-
-    private static function membershipText(
-        array $data,
-        bool $isCopy
-    ): string {
-        $lines = [];
-
-        $lines[] = $isCopy
-            ? 'Kopie Ihres MMIG46-Mitgliedsantrags'
-            : 'Neuer MMIG46-Mitgliedsantrag';
-
-        $lines[] = str_repeat('=', 42);
-        $lines[] = '';
-
-        $sections = [
-            'Mitgliedschaft und Rechnung' => [
-                'Mitgliedschaft' =>
-                    self::labelMembershipType(
-                        $data['membership_type'] ?? ''
-                    ),
-                'Rechnungsempfänger' =>
-                    $data['invoice_name'] ?? '',
-                'Straße' =>
-                    $data['street'] ?? '',
-                'PLZ / Ort / Land' =>
-                    $data['postal_city_country'] ?? '',
+    private static function membershipSections(array $data, bool $en): array
+    {
+        $membershipType = (string) ($data['membership_type'] ?? '');
+        return [
+            ($en ? 'Membership and billing' : 'Mitgliedschaft und Rechnung') => [
+                ($en ? 'Membership' : 'Mitgliedschaft') =>
+                    $en && $membershipType === 'supporting' ? 'Supporting member' : self::labelMembershipType($membershipType),
+                ($en ? 'Invoice recipient' : 'Rechnungsempfänger') => $data['invoice_name'] ?? '',
+                ($en ? 'Street' : 'Straße') => $data['street'] ?? '',
+                ($en ? 'Postal code / town / country' : 'PLZ / Ort / Land') => $data['postal_city_country'] ?? '',
             ],
-            'Persönliche Daten' => [
-                'Vorname' =>
-                    $data['first_name'] ?? '',
-                'Nachname' =>
-                    $data['last_name'] ?? '',
-                'Geburtsdatum' =>
-                    $data['birthday'] ?? '',
-                'Beruf' =>
-                    $data['occupation'] ?? '',
-                'Copilot / Ehepartner' =>
-                    $data['copilot_spouse'] ?? '',
+            ($en ? 'Personal details' : 'Persönliche Daten') => [
+                ($en ? 'First name' : 'Vorname') => $data['first_name'] ?? '',
+                ($en ? 'Last name' : 'Nachname') => $data['last_name'] ?? '',
+                ($en ? 'Date of birth' : 'Geburtsdatum') => $data['birthday'] ?? '',
+                ($en ? 'Occupation' : 'Beruf') => $data['occupation'] ?? '',
+                ($en ? 'Copilot / spouse' : 'Copilot / Ehepartner') => $data['copilot_spouse'] ?? '',
             ],
-            'Flugerfahrung' => [
-                'Gesamtflugzeit' =>
-                    $data['total_time'] ?? '',
-                'Zeit auf Muster' =>
-                    $data['time_in_type'] ?? '',
-                'Lizenz / Ratings' =>
-                    $data['license_ratings'] ?? '',
-                'Fliegt seit' =>
-                    $data['flying_since'] ?? '',
-                'Aviation History' =>
-                    $data['aviation_history'] ?? '',
+            ($en ? 'Flying experience' : 'Flugerfahrung') => [
+                ($en ? 'Total flight time' : 'Gesamtflugzeit') => $data['total_time'] ?? '',
+                ($en ? 'Time on type' : 'Zeit auf Muster') => $data['time_in_type'] ?? '',
+                ($en ? 'Licence / ratings' : 'Lizenz / Ratings') => $data['license_ratings'] ?? '',
+                ($en ? 'Flying since' : 'Fliegt seit') => $data['flying_since'] ?? '',
+                'Aviation History' => $data['aviation_history'] ?? '',
             ],
-            'Flugzeug' => [
-                'Eingetragener Halter' =>
-                    $data['registered_owner'] ?? '',
-                'Rufzeichen' =>
-                    $data['callsign'] ?? '',
-                'Modell' =>
-                    $data['model'] ?? '',
-                'Seriennummer' =>
-                    $data['serial_number'] ?? '',
-                'Baujahr' =>
-                    $data['aircraft_year'] ?? '',
-                'Modifikationen' =>
-                    $data['modifications'] ?? '',
-                'Homebase' =>
-                    $data['home_base'] ?? '',
+            ($en ? 'Aircraft' : 'Flugzeug') => [
+                ($en ? 'Registered owner' : 'Eingetragener Halter') => $data['registered_owner'] ?? '',
+                ($en ? 'Call sign' : 'Rufzeichen') => $data['callsign'] ?? '',
+                ($en ? 'Model' : 'Modell') => $data['model'] ?? '',
+                ($en ? 'Serial number' : 'Seriennummer') => $data['serial_number'] ?? '',
+                ($en ? 'Year of manufacture' : 'Baujahr') => $data['aircraft_year'] ?? '',
+                ($en ? 'Modifications' : 'Modifikationen') => $data['modifications'] ?? '',
+                'Homebase' => $data['home_base'] ?? '',
             ],
-            'Kontakt' => [
-                'Telefon Büro' =>
-                    $data['office_phone'] ?? '',
-                'E-Mail Büro' =>
-                    $data['office_email'] ?? '',
-                'Telefon privat' =>
-                    $data['home_phone'] ?? '',
-                'E-Mail privat' =>
-                    $data['private_email'] ?? '',
-                'Mobil' =>
-                    $data['mobile'] ?? '',
-            ],
-            'Einwilligung und Technik' => [
-                'Einwilligung' =>
-                    (($data['consent'] ?? '') === 'yes')
-                        ? 'Ja'
-                        : 'Nein',
-                'IP-Adresse' =>
-                    $_SERVER['REMOTE_ADDR']
-                    ?? 'unbekannt',
-                'Zeitpunkt' =>
-                    date('d.m.Y H:i:s'),
+            ($en ? 'Contact' : 'Kontakt') => [
+                ($en ? 'Office phone' : 'Telefon Büro') => $data['office_phone'] ?? '',
+                ($en ? 'Office email' : 'E-Mail Büro') => $data['office_email'] ?? '',
+                ($en ? 'Home phone' : 'Telefon privat') => $data['home_phone'] ?? '',
+                ($en ? 'Private email' : 'E-Mail privat') => $data['private_email'] ?? '',
+                ($en ? 'Mobile' : 'Mobil') => $data['mobile'] ?? '',
             ],
         ];
-
-        foreach ($sections as $title => $rows) {
-            $lines[] = $title;
-            $lines[] = str_repeat(
-                '-',
-                mb_strlen($title)
-            );
-
-            foreach ($rows as $label => $value) {
-                $lines[] = $label
-                    . ': '
-                    . self::plain((string) $value);
-            }
-
-            $lines[] = '';
-        }
-
-        return implode("\n", $lines);
     }
 
     private static function htmlMail(
         string $title,
         string $intro,
-        array $sections
+        array $sections,
+        string $language = 'de'
     ): string {
         $sectionHtml = '';
 
@@ -810,7 +640,7 @@ final class Mailer
                 <h2 style="font-size:18px;line-height:1.35;margin:28px 0 12px;color:#0b254a;">'
                 . self::e($sectionTitle)
                 . '</h2>
-                <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;border:1px solid #e4ded4;border-radius:12px;overflow:hidden;">';
+                <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;table-layout:fixed;border:1px solid #e4ded4;border-radius:12px;overflow:hidden;">';
 
             foreach ($rows as $label => $value) {
                 $trustedHtml = is_array($value)
@@ -825,10 +655,10 @@ final class Mailer
 
                 $sectionHtml .= '
                     <tr>
-                        <td style="width:38%;padding:12px 14px;border-bottom:1px solid #eee7dc;background:#faf8f4;color:#5b6475;font-size:14px;font-weight:700;vertical-align:top;">'
+                        <td style="width:38%;padding:12px 14px;border-bottom:1px solid #eee7dc;background:#faf8f4;color:#5b6475;font-size:14px;font-weight:700;vertical-align:top;overflow-wrap:anywhere;word-wrap:break-word;">'
                     . self::e($label)
                     . '</td>
-                        <td style="padding:12px 14px;border-bottom:1px solid #eee7dc;color:#162033;font-size:15px;line-height:1.45;vertical-align:top;">'
+                        <td style="padding:12px 14px;border-bottom:1px solid #eee7dc;color:#162033;font-size:15px;line-height:1.45;vertical-align:top;overflow-wrap:anywhere;word-wrap:break-word;">'
                     . ($trustedHtml ? $display : self::safeHtmlValue($display))
                     . '</td>
                     </tr>';
@@ -838,7 +668,7 @@ final class Mailer
         }
 
         return '<!doctype html>
-<html lang="de">
+<html lang="' . self::e($language) . '">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -875,7 +705,9 @@ final class Mailer
 
                     <tr>
                         <td style="padding:18px 28px;background:#faf8f4;color:#6b7280;font-size:13px;line-height:1.5;border-top:1px solid #e4ded4;">
-                            Diese E-Mail wurde automatisch von der MMIG46-Website erzeugt.
+                            ' . ($language === 'en'
+                                ? 'This email was generated automatically by the MMIG46 website.'
+                                : 'Diese E-Mail wurde automatisch von der MMIG46-Website erzeugt.') . '
                         </td>
                     </tr>
                 </table>

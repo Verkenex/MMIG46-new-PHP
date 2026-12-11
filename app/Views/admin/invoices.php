@@ -3,6 +3,14 @@ use MMIG46\Core\I18n;use MMIG46\Core\Security;
 $draft=!$invoice||($invoice['status']??'draft')==='draft';
 $displayItems=$items?:[['description'=>'','quantity_millis'=>1000,'unit'=>'Stück','unit_net_cents'=>0,'tax_rate_basis_points'=>1900]];
 $money=static fn($c)=>number_format(((int)$c)/100,2,',','.').' €';
+$exportTime = static function (?string $value): string {
+    if ($value === null) {
+        return 'Offen';
+    }
+    return (new DateTimeImmutable($value, new DateTimeZone('UTC')))
+        ->setTimezone(new DateTimeZone('Europe/Berlin'))
+        ->format('d.m.Y H:i');
+};
 ?>
 <section class="page admin-shell"><div class="admin-hero"><div><p class="eyebrow">Verwaltung</p><h1>Rechnungen</h1><p>Entwürfe erstellen, prüfen, finalisieren und sicher versenden.</p></div><div class="admin-hero-actions"><a class="button ghost" href="<?= Security::e(I18n::url('/verwaltung')) ?>">Zur Verwaltung</a><a class="button ghost" href="<?= Security::e(I18n::url('/verwaltung/rechnungen')) ?>">Neue Rechnung</a></div></div>
 
@@ -24,7 +32,54 @@ $money=static fn($c)=>number_format(((int)$c)/100,2,',','.').' €';
 <?php foreach($outbox as $mail): ?><p>Versand an <?= Security::e($mail['recipient']) ?>: <strong><?= Security::e($mail['status']) ?></strong>, <?= (int)$mail['attempts'] ?> Versuch(e)<?= $mail['sent_at']?' · versendet '.Security::e($mail['sent_at']):'' ?><?= $mail['last_error']?' · letzter Fehler: '.Security::e($mail['last_error']):'' ?><?php if($mail['status']!=='sent'&&$invoice['status']!=='cancelled'): ?><form class="inline" method="post" action="<?= Security::e(I18n::url('/verwaltung/rechnungen/outbox/'.(int)$mail['id'].'/retry')) ?>"><?= Security::csrfField() ?><input type="hidden" name="invoice_id" value="<?= (int)$invoice['id'] ?>"><button>Erneut senden</button></form><?php endif; ?></p><?php endforeach; ?>
 <?php endif; ?></section>
 
-<section class="admin-card admin-card-wide"><h2>Bestehende Rechnungen</h2><div class="table"><table><thead><tr><th>Nummer</th><th>Empfänger</th><th>Datum</th><th>Status</th><th>Brutto</th></tr></thead><tbody><?php foreach($invoices as $row): ?><tr><td><a href="<?= Security::e(I18n::url('/verwaltung/rechnungen/'.(int)$row['id'])) ?>"><?= Security::e($row['invoice_number']?:'Entwurf #'.$row['id']) ?></a></td><td><?= Security::e($row['recipient_name']) ?></td><td><?= Security::e($row['invoice_date']) ?></td><td><?= Security::e($row['status']) ?></td><td><?= $money($row['gross_cents']) ?></td></tr><?php endforeach; ?></tbody></table></div></section></section>
+<section class="admin-card admin-card-wide">
+    <h2>Bestehende Rechnungen</h2>
+    <details>
+        <summary>Rechnungen gesammelt exportieren</summary>
+        <form method="post" action="<?= Security::e(I18n::url('/verwaltung/rechnungen/export')) ?>" class="admin-form">
+            <?= Security::csrfField() ?>
+            <p>Der Zeitraum richtet sich nach dem Rechnungsdatum bzw. dem Stornodatum. Leere Felder lassen den Zeitraum offen.</p>
+            <div class="admin-grid">
+                <label>Von <input type="date" name="export_from"></label>
+                <label>Bis einschließlich <input type="date" name="export_until"></label>
+            </div>
+            <label class="checkbox-row">
+                <input type="checkbox" name="include_exported" value="1">
+                <span>Bereits exportierte PDFs erneut einbeziehen</span>
+            </label>
+            <button type="submit" class="primary">PDFs als ZIP herunterladen</button>
+        </form>
+    </details>
+    <div class="table">
+        <table>
+            <thead>
+                <tr><th>Nummer</th><th>Empfänger</th><th>Datum</th><th>Status</th><th>Brutto</th><th>Letzter ZIP-Export</th></tr>
+            </thead>
+            <tbody>
+                <?php foreach ($invoices as $row): ?>
+                    <tr>
+                        <td><a href="<?= Security::e(I18n::url('/verwaltung/rechnungen/' . (int) $row['id'])) ?>"><?= Security::e($row['invoice_number'] ?: 'Entwurf #' . $row['id']) ?></a></td>
+                        <td><?= Security::e($row['recipient_name']) ?></td>
+                        <td><?= Security::e($row['invoice_date']) ?></td>
+                        <td><?= Security::e($row['status']) ?></td>
+                        <td><?= $money($row['gross_cents']) ?></td>
+                        <td>
+                            <?php if ($row['status'] === 'draft'): ?>
+                                —
+                            <?php else: ?>
+                                <?= Security::e($exportTime($row['pdf_exported_at'] ?? null)) ?>
+                                <?php if ($row['status'] === 'cancelled'): ?>
+                                    <br>Storno: <?= Security::e($exportTime($row['cancellation_pdf_exported_at'] ?? null)) ?>
+                                <?php endif; ?>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+</section>
+</section>
 <script>
 (()=>{const table=document.querySelector('#items tbody');if(!table)return;document.querySelector('#add-item').addEventListener('click',()=>{const r=table.rows[0].cloneNode(true);r.querySelectorAll('input').forEach(i=>{i.value=i.name.includes('quantity')?'1,000':i.name.includes('unit_price')?'0,00':i.name.includes('tax_rate')?'19,00':i.name.includes('unit')?'Stück':''});table.append(r)});table.addEventListener('click',e=>{if(e.target.classList.contains('remove-item')&&table.rows.length>1)e.target.closest('tr').remove()});document.querySelector('#copy-recipient')?.addEventListener('click',()=>{const o=document.querySelector('#recipient-source').selectedOptions[0];if(!o?.dataset.recipient)return;const d=JSON.parse(o.dataset.recipient);for(const k of ['name','email','street','postal_code','city','country'])document.querySelector('#recipient-'+k.replace('_','-')).value=d[k]||'';document.querySelector('#member-id').value=d.type==='member'?d.id:0;document.querySelector('#user-id').value=d.type==='user'?d.id:0});})();
 </script>

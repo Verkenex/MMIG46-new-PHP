@@ -9,6 +9,7 @@ use MMIG46\Core\View;
 use MMIG46\Models\Invoice;
 use MMIG46\Models\Member;
 use MMIG46\Models\User;
+use MMIG46\Services\InvoiceExport;
 use MMIG46\Services\InvoicePdf;
 use MMIG46\Services\InvoiceSettings;
 use MMIG46\Services\InvoiceWorkflow;
@@ -34,6 +35,29 @@ final class InvoiceController
     public function cancel(string $id): string { $this->guard();Security::verifyCsrf();try{if(($_POST['confirmation']??'')!=='STORNIEREN')throw new \RuntimeException('Bestätigung STORNIEREN fehlt.');InvoiceWorkflow::cancel((int)$id,(int)$_SESSION['user']['id'],(string)($_POST['reason']??''));Session::flash('success','Rechnung wurde storniert.');$this->redirect((int)$id);}catch(\Throwable $e){$this->flashError($e,(int)$id);} }
     public function send(string $id): string { $this->guard();Security::verifyCsrf();try{$invoice=Invoice::find((int)$id);if(!$invoice||($_POST['recipient_confirmation']??'')!==$invoice['recipient_email'])throw new \RuntimeException('Empfängeradresse wurde nicht korrekt bestätigt.');$outboxId=InvoiceWorkflow::queueEmail((int)$id,(int)$_SESSION['user']['id']);$sent=OutboxDelivery::deliver($outboxId);Session::flash($sent?'success':'error',$sent?'Rechnung wurde versendet.':'Versand fehlgeschlagen und kann erneut versucht werden.');$this->redirect((int)$id);}catch(\Throwable $e){$this->flashError($e,(int)$id);} }
     public function retry(string $id): string { $this->guard();Security::verifyCsrf();$invoiceId=(int)($_POST['invoice_id']??0);try{$s=DB::pdo()->prepare("SELECT id FROM mail_outbox WHERE id=? AND message_type='invoice_mail' AND related_type='invoice' AND related_id=?");$s->execute([(int)$id,$invoiceId]);if(!$s->fetchColumn())throw new \RuntimeException('Versanddatensatz nicht gefunden.');$sent=OutboxDelivery::deliver((int)$id);Session::flash($sent?'success':'error',$sent?'E-Mail wurde versendet.':'Versand ist erneut fehlgeschlagen.');$this->redirect($invoiceId);}catch(\Throwable $e){$this->flashError($e,$invoiceId);} }
+
+    public function export(): never
+    {
+        $this->guard();
+        Security::verifyCsrf();
+        try {
+            $archive = InvoiceExport::create(
+                $_POST['export_from'] ?? '',
+                $_POST['export_until'] ?? '',
+                ($_POST['include_exported'] ?? '') === '1'
+            );
+        } catch (\Throwable $e) {
+            $this->flashError($e);
+        }
+
+        header('Content-Type: application/zip');
+        header('Content-Disposition: attachment; filename="MMIG46-Rechnungen-' . date('Y-m-d_His') . '.zip"');
+        header('Cache-Control: private, no-store');
+        header('Content-Length: ' . fstat($archive)['size']);
+        fpassthru($archive);
+        fclose($archive);
+        exit;
+    }
 
     public function preview(string $id): string
     {

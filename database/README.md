@@ -76,6 +76,7 @@ mysql -u USER -p DATENBANK < database/schema.sql
 mysql -u USER -p DATENBANK < database/patches/2026_membership_workflow_admin.sql
 mysql -u USER -p DATENBANK < database/patches/2026_invoice_management.sql
 mysql -u USER -p DATENBANK < database/patches/2026_audit_followup.sql
+mysql -u USER -p DATENBANK < database/patches/2026_application_confirmation_and_invoice_export.sql
 mysql -u USER -p DATENBANK < database/seed_live.sql
 mysql -u USER -p DATENBANK < database/seed_admin.sql
 ```
@@ -101,6 +102,7 @@ mysql -u USER -p DATENBANK < database/schema.sql
 mysql -u USER -p DATENBANK < database/patches/2026_membership_workflow_admin.sql
 mysql -u USER -p DATENBANK < database/patches/2026_invoice_management.sql
 mysql -u USER -p DATENBANK < database/patches/2026_audit_followup.sql
+mysql -u USER -p DATENBANK < database/patches/2026_application_confirmation_and_invoice_export.sql
 mysql -u USER -p DATENBANK < database/seed_demo.sql
 ```
 

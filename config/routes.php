@@ -68,6 +68,7 @@ $router->get('/verwaltung/rechnungen/{id}', [InvoiceController::class, 'edit']);
 $router->get('/verwaltung/rechnungen/{id}/vorschau', [InvoiceController::class, 'preview']);
 $router->get('/verwaltung/rechnungen/{id}/pdf', [InvoiceController::class, 'download']);
 $router->get('/verwaltung/rechnungen/{id}/original-pdf', [InvoiceController::class, 'downloadOriginal']);
+$router->post('/verwaltung/rechnungen/export', [InvoiceController::class, 'export']);
 $router->post('/verwaltung/rechnungen/speichern', [InvoiceController::class, 'save']);
 $router->post('/verwaltung/rechnungen/einstellungen', [InvoiceController::class, 'saveSettings']);
 $router->post('/verwaltung/rechnungen/{id}/loeschen', [InvoiceController::class, 'delete']);

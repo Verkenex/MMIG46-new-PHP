@@ -553,7 +553,8 @@ $t = $copy[$isEn ? 'en' : 'de'];
                         <label class="checkbox-row"><input type="checkbox" name="board_confirmed" value="1" required><span>Aufnahme durch den Vorstand ist erfolgt</span></label>
                         <label class="checkbox-row"><input type="checkbox" name="payment_confirmed" value="1" required><span>Erforderlicher Zahlungseingang ist erfolgt</span></label>
                         <label class="checkbox-row"><input type="checkbox" name="link_existing_user" value="1"><span>Bei identischer E-Mail ausdrücklich mit dem vorhandenen Benutzer verknüpfen (bestehende Mitgliedsverknüpfungen bleiben gesperrt)</span></label>
-                        <button class="primary" type="submit">Freigeben und Passwort-Link erzeugen</button>
+                        <button class="primary" type="submit" name="approval_mode" value="with_password_link">Freigeben und Passwort-Link erzeugen</button>
+                        <button type="submit" name="approval_mode" value="without_password_link">Mit bestehendem Konto ohne E-Mail bestätigen</button>
                     </form>
                     <form method="post" action="<?= Security::e(I18n::url('/verwaltung/applications/'.(int)$application['id'].'/reject')) ?>" class="admin-form admin-action-card admin-action-card--danger"><?= Security::csrfField() ?><label>Entscheidung<select name="decision"><option value="rejected">Ablehnen</option><option value="cancelled">Stornieren</option></select></label><label>Zur Bestätigung ABLEHNEN eingeben<input name="confirmation" required autocomplete="off"></label><button class="admin-button admin-button--danger" type="submit">Antrag abschließen</button></form>
                     </div>

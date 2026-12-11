@@ -42,3 +42,15 @@ das vor der Migration angelegte Backup wiederherstellen.
   Rechnungsdetail sichtbar.
 - PDF-Downloads erfolgen nur über authentifizierte Admin-Routen und erst nach
   erfolgreicher SHA-256-Prüfung.
+
+
+## Sammel-Export nachrüsten
+
+Vor dem Upload des neuen Codes `database/patches/2026_application_confirmation_and_invoice_export.sql` nach dem Rechnungs-Patch einmalig importieren. Für den ZIP-Export benötigt PHP die Erweiterung `zip`.
+
+Unter **Bestehende Rechnungen** lässt sich ein Zeitraum nach Rechnungs- bzw.
+Stornodatum wählen. Der Export enthält gespeicherte PDFs und nimmt
+standardmäßig nur Dokumente ohne bisherigen ZIP-Export auf. Die Übersicht
+zeigt den jeweils letzten Exportzeitpunkt in deutscher Ortszeit. Original und
+Storno werden einzeln erfasst. Ältere Downloads außerhalb des Sammel-Exports
+haben keinen Exportzeitpunkt.
